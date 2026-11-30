@@ -38,6 +38,15 @@ abstract class TestCase extends BaseTestCase
     protected $activity;
 
     /**
+     * Exit code of the last artisan() call.
+     *
+     * Lumen's TestCase::artisan() assigns this without declaring it (dynamic property, deprecated since PHP 8.2).
+     *
+     * @var int|null
+     */
+    protected $code;
+
+    /**
      * Creates the application.
      *
      * @return Application
