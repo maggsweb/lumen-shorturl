@@ -41,7 +41,7 @@ class LinkController extends Controller
 
         // If the URL already exists for this user, return the same record
         // (an expired one doesn't count - a new link is made instead)
-        if($existingLink = Link::withTrashed()->byLongUrl($long_url)->byUser($currentUserId)->first()) {
+        if ($existingLink = Link::withTrashed()->byLongUrl($long_url)->byUser($currentUserId)->first()) {
             if ($existingLink->trashed()) {
                 $existingLink->restore();
             }
