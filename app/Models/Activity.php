@@ -74,6 +74,8 @@ class Activity extends Model
         return $builder
             ->whereNotIn('action', ['Error'])
             ->where('user_id', $currentUserId)
+            // Only activity for links that still exist (not deleted or expired)
+            ->whereHas('link')
             ->orderBy('created_at', 'desc');
     }
 

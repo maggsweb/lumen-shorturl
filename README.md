@@ -5,7 +5,7 @@
 A back-end URL-shortener API built with [Lumen 8](https://lumen.laravel.com/). It issues
 short codes for long URLs, redirects visitors, and records per-link redirect activity.
 
-- **Framework:** Lumen 8 (PHP 8.2+)
+- **Framework:** Lumen 8 (PHP 8.3+)
 - **Auth:** HTTP Basic (per-user, credentials verified against a bcrypt hash)
 - **Storage:** MySQL (SQLite in-memory for the test suite)
 - **Client:** examples use `GuzzleHttp\Client`, but any HTTP client works
@@ -27,7 +27,7 @@ short codes for long URLs, redirects visitors, and records per-link redirect act
 
 ## Requirements
 
-- PHP **8.2+** with `ext-curl` and `ext-json`
+- PHP **8.3+** with `ext-curl` and `ext-json`
 - [Composer](https://getcomposer.org/)
 - MySQL 5.7+ / 8.0 (or any driver supported by Lumen)
 
@@ -157,16 +157,22 @@ Validation failures return `422` with Lumen's default field-error shape:
 |-------------|-----------------------------------------|------------------------------------|
 | `long_url`  | required, valid URL, max 255 chars      | The destination URL                |
 | `short_url` | optional, 5–20 chars, letters only      | Suggested code; a random, unique code is generated if omitted or taken |
+| `expires_in`| optional, integer, 1–525600             | Minutes until the link expires (up to a year); omit for a link that never expires |
 
 If the `long_url` already exists for the user, the existing link is returned with `200`
-(a soft-deleted match is restored). A new link returns `201`. Both responses wrap a single
-[link object](#link) in an array.
+(a soft-deleted match is restored), keeping its original expiry. A new link returns `201`.
+Both responses wrap a single [link object](#link) in an array.
+
+An expired link is treated as if it doesn't exist, everywhere: it no longer redirects, and it
+is left out of `/links`, `/activity`, and `DELETE /link`. Creating the same `long_url` again
+makes a new link with a new code.
 
 ```php
 $response = $client->post('/create', [
     'body' => json_encode([
-        'long_url'  => 'https://example.com/a/very/long/path',
-        'short_url' => 'promo', // optional
+        'long_url'   => 'https://example.com/a/very/long/path',
+        'short_url'  => 'promo', // optional
+        'expires_in' => 1440,    // optional: expires in 24 hours
     ]),
 ]);
 ```
@@ -177,7 +183,8 @@ $response = $client->post('/create', [
     "short": "promo",
     "long": "https://example.com/a/very/long/path",
     "full": "http://localhost:8000/promo",
-    "created": "2026-07-05T12:00:00.000000Z"
+    "created": "2026-07-05T12:00:00.000000Z",
+    "expires": "2026-07-06 12:00:00"
   }
 ]
 ```
@@ -287,7 +294,7 @@ Errors: `500` (`{"error":"Error deleting User"}`).
 `GET /{shortcode}`
 
 Public endpoint — no authentication. Records a `Redirect` activity entry and issues a `302`
-redirect to the original URL. Unknown codes return `404`.
+redirect to the original URL. Unknown, deleted, and expired codes return `404`.
 
 ```
 GET /promo  ->  302 Found, Location: https://example.com/a/very/long/path
@@ -307,6 +314,7 @@ Errors: `404` (`{"error":"Link not found"}`), `429` (rate limit).
 | `long`    | string | The original destination URL                 |
 | `full`    | string | Fully-qualified short URL (`APP_URL/short`)  |
 | `created` | string | ISO-8601 creation timestamp                  |
+| `expires` | string\|null | Expiry date and time (`Y-m-d H:i:s`), or `null` if it never expires |
 
 ### Activity
 

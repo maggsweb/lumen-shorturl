@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\Link;
+use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,15 +29,19 @@ class LinkController extends Controller
         $this->validate($request, [
             'long_url'  => ['required', 'url', 'max:255'],
             'short_url' => ['sometimes', 'min:5', 'max:20', 'alpha'],
+            // Minutes until the link expires, up to a year; omit for a link that never expires
+            'expires_in' => ['sometimes', 'integer', 'min:1', 'max:525600'],
         ]);
 
         $long_url = $request->get('long_url');
         $suggested_short_url = $request->get('short_url');
+        $expires_in = $request->get('expires_in');
 
         $currentUserId = Auth::user()->getAuthIdentifier();
 
         // If the URL already exists for this user, return the same record
-        if ($existingLink = Link::withTrashed()->byLongUrl($long_url)->byUser($currentUserId)->first()) {
+        // (an expired one doesn't count - a new link is made instead)
+        if($existingLink = Link::withTrashed()->byLongUrl($long_url)->byUser($currentUserId)->first()) {
             if ($existingLink->trashed()) {
                 $existingLink->restore();
             }
@@ -49,9 +54,10 @@ class LinkController extends Controller
 
         try {
             $newLink = Link::create([
-                'short'     => $short,
-                'long'      => $long_url,
-                'user_id'   => $currentUserId,
+                'short'      => $short,
+                'long'       => $long_url,
+                'user_id'    => $currentUserId,
+                'expires_at' => $expires_in ? Carbon::now()->addMinutes((int) $expires_in) : null,
             ]);
 
             Activity::new($newLink);
@@ -128,8 +134,8 @@ class LinkController extends Controller
     /**
      * Check whether a short code exists in the db.
      *
-     * Includes soft-deleted links so a code reserved by a trashed link is
-     * never regenerated (the unique index on `links.short` covers those rows).
+     * Includes soft-deleted and expired links so a code held by one of those
+     * is never regenerated (the unique index on `links.short` covers those rows).
      *
      * @param $shortCode
      *
@@ -137,6 +143,6 @@ class LinkController extends Controller
      */
     protected function shortCodeExists($shortCode): bool
     {
-        return Link::withTrashed()->byShortUrl($shortCode)->exists();
+        return Link::withoutGlobalScopes()->byShortUrl($shortCode)->exists();
     }
 }

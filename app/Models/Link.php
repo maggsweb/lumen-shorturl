@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -25,11 +26,28 @@ class Link extends Model
         'short',
         'long',
         'user_id',
+        'expires_at',
     ];
 
     protected $dates = [
         'created_at',
+        'expires_at',
     ];
+
+    /**
+     * Expired links are hidden from every query, the same way SoftDeletes
+     * hides trashed ones. withoutGlobalScopes() sees them again.
+     */
+    protected static function booted()
+    {
+        static::addGlobalScope('notExpired', function (Builder $builder) {
+            $column = $builder->getModel()->qualifyColumn('expires_at');
+
+            $builder->where(function (Builder $query) use ($column) {
+                $query->whereNull($column)->orWhere($column, '>', Carbon::now());
+            });
+        });
+    }
 
     /**
      * Retrieve a Link via ShortCode.
@@ -153,6 +171,7 @@ class Link extends Model
             'long'    => $this->getLongUrl(),
             'full'    => $this->getDomain().'/'.$this->getShortCode(),
             'created' => $this->getCreatedDate(),
+            'expires' => $this->expires_at ? (string) $this->expires_at : null,
         ];
     }
 }

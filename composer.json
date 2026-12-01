@@ -5,13 +5,14 @@
     "license": "MIT",
     "type": "project",
     "require": {
-        "php": "^8.2",
+        "php": "^8.3",
         "ext-curl": "*",
         "ext-json": "*",
         "guzzlehttp/guzzle": "^7.9",
         "laravel/lumen-framework": "^8.3"
     },
     "require-dev": {
+        "doctrine/dbal": "^3.7",
         "fakerphp/faker": "^1.24",
         "mockery/mockery": "^1.6",
         "phpunit/phpunit": "^9.6"
